@@ -10,7 +10,7 @@ import type { ClaudeMessage } from "../../../types";
 import type { MessageFilter } from "../../../store/slices/filterSlice";
 import { extractClaudeMessageContent } from "../../../utils/messageUtils";
 import { filterMessagesByCategory } from "./messageCategories";
-import { classifyMessage, isCodexHeartbeat, isUserAnswer } from "./messageKinds";
+import { classifyMessage, isCodexHeartbeat, isCompactSummaryMessage, isUserAnswer } from "./messageKinds";
 import { codexAutomatedTurns } from "../../transcript/codexTurns";
 import { turnStartKinds } from "../../transcript/isTurnStart";
 
@@ -58,21 +58,22 @@ export function applyMessageDisplayFilter(
   messageFilter: MessageFilter,
   ctx: { inSubagent: boolean } = { inSubagent: false },
 ): ClaudeMessage[] {
+  const visibleMessages = messages.filter((msg) => !isCompactSummaryMessage(msg));
   const { roles, contentTypes } = messageFilter;
   const allRoles = roles.user && roles.assistant;
   const allContent = contentTypes.text && contentTypes.thinking && contentTypes.toolCalls && contentTypes.commands;
   const parallelTaskFilteredMessages = filterMessagesByCategory(
-    messages,
+    visibleMessages,
     "parallel-task",
     contentTypes.parallelTasks,
   );
-  const promptsAndReplies = messageFilter.promptsAndFinalReplies ? promptAndFinalReplyUuids(messages, ctx) : null;
+  const promptsAndReplies = messageFilter.promptsAndFinalReplies ? promptAndFinalReplyUuids(visibleMessages, ctx) : null;
   const candidates = promptsAndReplies
     ? parallelTaskFilteredMessages.filter((msg) => promptsAndReplies.has(msg.uuid))
     : parallelTaskFilteredMessages;
   if (allRoles && allContent) return candidates;
 
-  const automated = !roles.assistant ? codexAutomatedTurns(messages).uuids : new Set<string>();
+  const automated = !roles.assistant ? codexAutomatedTurns(visibleMessages).uuids : new Set<string>();
   return candidates.filter((msg) => {
     // The user's answer to an AskUserQuestion is the user's input even on the
     // assistant row its result merged into, so the user role keeps it, and no

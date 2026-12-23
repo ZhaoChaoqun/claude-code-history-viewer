@@ -210,6 +210,8 @@ struct MetaLine {
     is_sidechain: Option<bool>,
     #[serde(rename = "isMeta")]
     is_meta: Option<bool>,
+    #[serde(rename = "isCompactSummary")]
+    is_compact_summary: Option<bool>,
     cwd: Option<String>,
     directories: Option<Vec<Value>>,
     #[serde(rename = "customTitle")]
@@ -325,6 +327,7 @@ fn read_meta(text: &str) -> SessionMeta {
                 rec.subtype.as_deref(),
                 rec.is_sidechain,
                 rec.is_meta,
+                rec.is_compact_summary,
                 rec.session_id.is_some() || rec.timestamp.is_some(),
                 false,
             )

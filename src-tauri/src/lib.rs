@@ -3,6 +3,7 @@ pub mod cli_args;
 pub mod commands;
 pub mod export;
 pub mod logging;
+pub mod macos_titlebar;
 pub mod menu;
 pub mod models;
 pub mod multi_window;
@@ -223,6 +224,7 @@ fn run_tauri() {
             }
             multi_window::announce_metadata_saves(app.handle());
             window_state::restore_and_track(app.handle());
+            macos_titlebar::install();
             // One file watcher for every window (live refresh). Priming walks
             // the watched trees, so it starts off the main thread.
             let handle = app.handle().clone();
@@ -238,7 +240,12 @@ fn run_tauri() {
         })
         // Focus and close of every window: the window in front gets the menu
         // events and shows its menu state (issue #656).
-        .on_window_event(multi_window::on_window_event)
+        .on_window_event(|window, event| {
+            multi_window::on_window_event(window, event);
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                macos_titlebar::remove_window(window);
+            }
+        })
         // Every menu event is journaled (numbered, kept until acknowledged):
         // a (re)loading page pulls what it has not run, so no page-load hook
         // or ready state is needed.
@@ -367,7 +374,9 @@ fn run_tauri() {
             // Several windows (desktop only; issue #656)
             open_window,
             get_window_target,
-            set_window_session
+            set_window_session,
+            // Native macOS synchronous titlebar drag regions
+            macos_titlebar::set_titlebar_drag_regions
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

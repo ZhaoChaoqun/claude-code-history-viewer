@@ -81,11 +81,12 @@ const INJECTED_WRAPPER_BLOCK = new RegExp(
   `<(${INJECTED_WRAPPER_TAGS.join("|")})>[\\s\\S]*?<\\/\\1>`,
   "g",
 );
+const COMPACT_SUMMARY_PREFIX = "This session is being continued from a previous conversation";
 const INJECTED_TEXT_PREFIXES = [
   "[Request interrupted by user",
-  // Claude Code's compaction summary. The backend drops the transcript's
-  // `isCompactSummary` flag, so the opening sentence is the only signal.
-  "This session is being continued from a previous conversation",
+  // Claude Code's compaction summary. Older transcripts or fallback paths may
+  // lack the `isCompactSummary` flag, so the opening sentence is also checked.
+  COMPACT_SUMMARY_PREFIX,
 ];
 
 function readTag(text: string, tagName: string): string | undefined {
@@ -382,6 +383,31 @@ type UserBlockKind = "prompt" | "command" | "agent-update" | "context";
 export function isInjectedWrapperText(text: string): boolean {
   const trimmed = text.trim();
   return trimmed.startsWith("<") && trimmed.replace(INTERNAL_CONTEXT_BLOCK, "").replace(INJECTED_WRAPPER_BLOCK, "").trim() === "";
+}
+
+/**
+ * True when a user message is Claude Code's synthetic compaction summary
+ * injected right after a `compact_boundary` system record.
+ */
+export function isCompactSummaryMessage(message: ClaudeMessage): boolean {
+  if (message.type !== "user") return false;
+  if ((message as ClaudeMessage & { isCompactSummary?: boolean }).isCompactSummary === true) {
+    return true;
+  }
+  const blocks = getTextBlocks(message)
+    .map((text) => text.trim())
+    .filter((text) => text.length > 0);
+  if (blocks.length === 0) return false;
+
+  let hasCompactPrefix = false;
+  for (const block of blocks) {
+    if (block.startsWith(COMPACT_SUMMARY_PREFIX)) {
+      hasCompactPrefix = true;
+    } else if (!isInjectedWrapperText(block)) {
+      return false;
+    }
+  }
+  return hasCompactPrefix;
 }
 
 function classifyUserText(text: string): UserBlockKind {

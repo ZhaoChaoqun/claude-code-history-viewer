@@ -6,6 +6,7 @@ import { getToolUseBlock } from "../../utils/messageUtils";
 import { isEmptyMessage } from "../MessageViewer/helpers/messageHelpers";
 import {
   classifyMessage,
+  isCompactSummaryMessage,
   isFailedTaskStatus,
   parseTaskNotifications,
   type MessageKindInfo,
@@ -92,6 +93,9 @@ export function getFilteredClassifiedMessages(messages: ClaudeMessage[]): Classi
 
     // Filter out empty messages
     if (isEmptyMessage(message)) continue;
+
+    // Filter out compact summary user messages
+    if (isCompactSummaryMessage(message)) continue;
 
     const info = classifyMessage(message);
     const toolUse = getToolUseBlock(message);

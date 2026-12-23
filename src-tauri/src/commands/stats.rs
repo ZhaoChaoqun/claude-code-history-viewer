@@ -6654,6 +6654,7 @@ mod tests {
             content: None,
             attachment: None,
             is_meta: None,
+            is_compact_summary: None,
         };
 
         let result = ClaudeMessage::try_from(raw);
@@ -6719,6 +6720,7 @@ mod tests {
             content: None,
             attachment: None,
             is_meta: None,
+            is_compact_summary: None,
         };
 
         let result = ClaudeMessage::try_from(raw);
@@ -6774,6 +6776,7 @@ mod tests {
             content: None,
             attachment: None,
             is_meta: None,
+            is_compact_summary: None,
         };
 
         let result = ClaudeMessage::try_from(raw);
@@ -6826,6 +6829,7 @@ mod tests {
             content: None,
             attachment: None,
             is_meta: None,
+            is_compact_summary: None,
         };
 
         let result = ClaudeMessage::try_from(raw);
@@ -6878,6 +6882,7 @@ mod tests {
             content: None,
             attachment: None,
             is_meta: None,
+            is_compact_summary: None,
         };
 
         // Should succeed with timestamp even without session_id
@@ -10100,6 +10105,7 @@ mod tests {
             content: None,
             attachment: None,
             is_meta: None,
+            is_compact_summary: None,
         };
         ClaudeMessage::try_from(raw).expect("test message construction")
     }

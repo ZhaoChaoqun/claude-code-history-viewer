@@ -200,6 +200,9 @@ fn decode_match(
 ) -> Option<ClaudeMessage> {
     let mut entry: RawLogEntry = simd_json::serde::from_slice(raw).ok()?;
     entry.promote_queued_prompt();
+    if entry.is_compact_summary.unwrap_or(false) {
+        return None;
+    }
     if !matches!(entry.message_type.as_str(), "user" | "assistant") {
         return None;
     }
