@@ -1559,7 +1559,7 @@ export const MessageViewer: React.FC<MessageViewerProps> = ({
         {hasMessageListHeader && (
           <div
             ref={virtualHeaderRef}
-            className="max-w-4xl mx-auto flex items-center justify-center py-4"
+            className="w-full px-6 flex items-center justify-center py-4"
           >
             {pagination.hasMore ? (
               <button
@@ -1673,7 +1673,7 @@ export const MessageViewer: React.FC<MessageViewerProps> = ({
         )}
 
         {newerOffset > 0 && (
-          <div className="mx-auto flex max-w-4xl justify-center py-4">
+          <div className="w-full px-6 flex justify-center py-4">
             <button
               type="button"
               onClick={() => void loadNewerMessages()}

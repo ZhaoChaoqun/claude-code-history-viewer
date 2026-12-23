@@ -38,7 +38,7 @@ function bridge(blocks: TranscriptBlock[]) {
 }
 function body(container: HTMLElement, blocks: TranscriptBlock[]) {
   return blocks[0]?.render.kind === "content"
-    ? container.querySelector<HTMLElement>('[data-message-uuid] > .max-w-4xl > .w-full')!
+    ? container.querySelector<HTMLElement>('[data-message-uuid] > .w-full > .w-full')!
     : container;
 }
 function canonical(node: HTMLElement) { return node.innerHTML.replace(/_r_[a-z0-9]+_/g, "REACT_ID"); }

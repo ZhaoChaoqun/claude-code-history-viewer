@@ -205,15 +205,17 @@ export const Header = ({ analyticsActions, analyticsComputed, updater }: HeaderP
     <header
       id="app-header"
       role="banner"
+      data-tauri-drag-region="deep"
       className={cn(
-        "relative h-11 shrink-0 flex items-center gap-2 px-2 md:px-3 bg-sidebar border-b border-border/50",
+        "relative h-11 shrink-0 select-none flex items-center gap-2 px-2 md:px-3 bg-sidebar border-b border-border/50",
         HAS_MACOS_TRAFFIC_LIGHTS && "pl-[76px] md:pl-[76px]"
       )}
     >
       {/* Full-header drag region — sits behind all content so the
           entire header is draggable. Interactive children sit above with
-          their own pointer events; the location path uses
-          pointer-events-none so drags on it fall through to this layer. */}
+          their own pointer events; data-tauri-drag-region="deep" on the
+          header lets any non-interactive descendant trigger window drag
+          and double-click maximize while buttons/tabs stay clickable. */}
       <div data-tauri-drag-region className="absolute inset-0" />
 
       {/* Left: history + location. flex-1 on both sides keeps the tabs centred. */}
@@ -274,6 +276,7 @@ export const Header = ({ analyticsActions, analyticsComputed, updater }: HeaderP
       <div
         role="tablist"
         aria-label={t("header.views", "Views")}
+        data-tauri-drag-region="false"
         onKeyDown={moveFocusAcrossTabs}
         className="relative z-10 hidden md:flex shrink-0 items-center gap-0.5 bg-muted/60 rounded-lg p-0.5 border border-border/60"
       >

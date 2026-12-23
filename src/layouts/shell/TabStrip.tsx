@@ -131,7 +131,8 @@ export function TabStrip({ screens }: TabStripProps) {
   return (
     <div
       data-slot="tabs"
-      className="hidden md:flex h-8 shrink-0 items-end gap-1 pl-2 pr-2 bg-sidebar border-b border-border/50"
+      data-tauri-drag-region="deep"
+      className="hidden md:flex h-8 shrink-0 select-none items-end gap-1 pl-2 pr-2 bg-sidebar border-b border-border/50"
     >
       <div
         ref={listRef}

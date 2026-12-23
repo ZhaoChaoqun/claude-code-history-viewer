@@ -33,7 +33,7 @@ describe("whole-record body bridge", () => {
     const options = { searchQuery: "needle", isMatch: true, isCurrentMatch: true, currentMatchIndex: 1 };
     const legacy = render(<ThemeProvider><ClaudeMessageNode message={message} depth={0} {...options} /></ThemeProvider>);
     open(legacy.container);
-    const expected = blocks[0]?.render.kind === "content" ? legacy.container.querySelector<HTMLElement>('[data-message-uuid] > .max-w-4xl > .w-full') ?? legacy.container : legacy.container;
+    const expected = blocks[0]?.render.kind === "content" ? legacy.container.querySelector<HTMLElement>('[data-message-uuid] > .w-full > .w-full') ?? legacy.container : legacy.container;
     const expectedSignature = signature(expected);
     legacy.unmount();
     const bridge = render(<ThemeProvider>{blocks.map(block => <TranscriptBlockRenderer key={block.id} block={block} {...options} />)}</ThemeProvider>);
