@@ -13,6 +13,7 @@
     "windows": [
       {
         "titleBarStyle": "Overlay",
+        "acceptFirstMouse": true,
         "label": "main",
         "title": "",
         "width": 1200,

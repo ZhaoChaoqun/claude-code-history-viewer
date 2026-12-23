@@ -4,6 +4,7 @@ exports[`header view tabs characterization > claude project, analytics selected 
 <div
   aria-label="header.views"
   class="relative z-10 hidden md:flex shrink-0 items-center gap-0.5 bg-muted/60 rounded-lg p-0.5 border border-border/60"
+  data-tauri-drag-region="false"
   role="tablist"
 >
   <button
@@ -193,6 +194,7 @@ exports[`header view tabs characterization > loading analytics, token stats and 
 <div
   aria-label="header.views"
   class="relative z-10 hidden md:flex shrink-0 items-center gap-0.5 bg-muted/60 rounded-lg p-0.5 border border-border/60"
+  data-tauri-drag-region="false"
   role="tablist"
 >
   <button
@@ -366,6 +368,7 @@ exports[`header view tabs characterization > non-claude project: board is disabl
 <div
   aria-label="header.views"
   class="relative z-10 hidden md:flex shrink-0 items-center gap-0.5 bg-muted/60 rounded-lg p-0.5 border border-border/60"
+  data-tauri-drag-region="false"
   role="tablist"
 >
   <button

@@ -1,8 +1,6 @@
-import { useId } from "react";
-import { Button } from "@/components/ui/button";
-import React, { useMemo, Children, isValidElement } from "react";
+import React, { useId } from "react";
 import ReactMarkdown from "react-markdown";
-import { Copy, ChevronDown, FileText } from "lucide-react";
+import { Copy, FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CommandRenderer, ImageRenderer, TaskNotificationRenderer, hasTaskNotification } from "../contentRenderer";
 import { isImageUrl, isBase64Image } from "../../utils/messageUtils";
@@ -11,110 +9,8 @@ import { HighlightedText } from "../common";
 import { layout } from "@/components/renderers";
 import { cn } from "@/lib/utils";
 import { REMARK_PLUGINS, REHYPE_PLUGINS } from "@/lib/markdownPlugins";
-import { useCaptureExpandState } from "@/contexts/CaptureExpandContext";
-import { useAppStore } from "@/store/useAppStore";
 import { Renderer } from "@/shared/RendererHeader";
 import { isInjectedWrapperText } from "../MessageViewer/helpers/messageKinds";
-
-// Source lines shown before "Show more". 3 collapsed almost every reply behind
-// a click; 12 keeps typical answers fully visible and only folds long dumps.
-const LINE_LIMIT = 12;
-const TABLE_ROW_LIMIT = 2;
-
-// Get line count and preview text
-const getTextInfo = (text: string) => {
-  const lines = text.split('\n');
-  const lineCount = lines.length;
-  const previewLines = lines.slice(0, LINE_LIMIT);
-
-  // If truncated preview has an unclosed code fence, remove it to avoid
-  // rendering an empty/broken code block (fixes GitHub issue #66)
-  const preview = previewLines.join('\n');
-  const fenceCount = (preview.match(/^```/gm) || []).length;
-  if (fenceCount % 2 !== 0) {
-    // Remove trailing unclosed fence and any trailing empty lines
-    while (previewLines.length > 0) {
-      const last = previewLines[previewLines.length - 1] ?? '';
-      if (last.startsWith('```') || last.trim() === '') {
-        previewLines.pop();
-      } else {
-        break;
-      }
-    }
-  }
-
-  const cleanPreview = previewLines.join('\n');
-  return { lineCount, preview: cleanPreview, needsExpand: lineCount > LINE_LIMIT };
-};
-
-// Collapsible table component for markdown
-const CollapsibleTable = ({ children, ...props }: React.HTMLAttributes<HTMLTableElement>) => {
-  const { t } = useTranslation();
-  const contentId = useId();
-  const [isExpanded, setIsExpanded] = useCaptureExpandState("table", false);
-
-  // Extract thead and tbody from children
-  const childArray = Children.toArray(children);
-  const thead = childArray.find(
-    (child) => isValidElement(child) && child.type === "thead"
-  );
-  const tbody = childArray.find(
-    (child) => isValidElement(child) && child.type === "tbody"
-  ) as React.ReactElement<{ children?: React.ReactNode }> | undefined;
-
-  // Count rows in tbody
-  let rowCount = 0;
-  if (tbody?.props?.children) {
-    rowCount = Children.count(tbody.props.children);
-  }
-
-  const needsExpand = rowCount > TABLE_ROW_LIMIT;
-
-  // Get limited rows for preview
-  const getLimitedTbody = () => {
-    if (!tbody?.props?.children || !needsExpand || isExpanded) {
-      return tbody;
-    }
-
-    const rows = Children.toArray(tbody.props.children);
-    const limitedRows = rows.slice(0, TABLE_ROW_LIMIT);
-
-    return React.cloneElement(tbody, {
-      children: limitedRows,
-    });
-  };
-
-  return (
-    <div className="relative">
-      <table {...props} id={contentId}>
-        {thead}
-        {getLimitedTbody()}
-      </table>
-
-      {needsExpand && (
-        <Button variant="ghost" size="sm" aria-expanded={isExpanded} aria-controls={contentId} type="button"
-          onClick={() => setIsExpanded(prev => !prev)}
-          className={cn("h-auto whitespace-normal justify-start font-normal", cn(
-            "flex items-center justify-center gap-1 w-full py-1.5 mt-1",
-            "text-caption text-muted-foreground hover:text-foreground",
-            "border-t border-border/50",
-            "transition-colors"
-          ))}
-        >
-          <ChevronDown className={cn(
-            "w-3.5 h-3.5 transition-transform",
-            isExpanded && "rotate-180"
-          )} />
-          <span>
-            {isExpanded
-              ? t("messageContentDisplay.showLess")
-              : t("messageContentDisplay.showMoreRows", { count: rowCount - TABLE_ROW_LIMIT })}
-          </span>
-        </Button>
-      )}
-    </div>
-  );
-};
 
 interface MessageContentDisplayProps {
   content: string | null;
@@ -133,18 +29,6 @@ export const MessageContentDisplay: React.FC<MessageContentDisplayProps> = ({
 }) => {
   const { t } = useTranslation();
   const contentId = useId();
-  // Only message text follows the "expand long messages" preference (#574);
-  // a message's own Show more / Show less choice is stored and wins.
-  const expandLongMessages = useAppStore((s) => s.expandLongMessages);
-  const [isExpanded, setIsExpanded] = useCaptureExpandState("content", expandLongMessages);
-
-  // Check if content needs expand (for both user and assistant)
-  const textInfo = useMemo(() => {
-    if (typeof content === "string") {
-      return getTextInfo(content);
-    }
-    return { lineCount: 0, preview: "", needsExpand: false };
-  }, [content]);
 
   if (!content) return null;
 
@@ -205,12 +89,9 @@ export const MessageContentDisplay: React.FC<MessageContentDisplayProps> = ({
   }
 
   if (messageType === "user") {
-    const showPreview = textInfo.needsExpand && !isExpanded && !searchQuery;
-    const displayContent = showPreview ? textInfo.preview : content;
-
     return (
       <div className="mb-3 flex justify-end">
-        <div className="max-w-[85%] md:max-w-md lg:max-w-lg bg-accent text-accent-foreground rounded-2xl px-4 py-3 relative group">
+        <div className="max-w-[85%] bg-accent text-accent-foreground rounded-2xl px-4 py-3 relative group">
           <div id={contentId} className={cn(
             "whitespace-pre-wrap break-words",
             "text-body"
@@ -223,31 +104,9 @@ export const MessageContentDisplay: React.FC<MessageContentDisplayProps> = ({
                 currentMatchIndex={currentMatchIndex}
               />
             ) : (
-              displayContent
+              content
             )}
           </div>
-
-          {/* Show more / Show less button */}
-          {textInfo.needsExpand && !searchQuery && (
-            <Button variant="ghost" size="sm" aria-expanded={isExpanded} aria-controls={contentId} type="button"
-              onClick={() => setIsExpanded(prev => !prev)}
-              className={cn("h-auto whitespace-normal justify-start font-normal", cn(
-                "flex items-center gap-1 mt-1.5 text-caption",
-                "text-accent-foreground/70 hover:text-accent-foreground",
-                "transition-colors"
-              ))}
-            >
-              <ChevronDown className={cn(
-                "w-3.5 h-3.5 transition-transform",
-                isExpanded && "rotate-180"
-              )} />
-              <span>
-                {isExpanded
-                  ? t("messageContentDisplay.showLess", { defaultValue: "Show less" })
-                  : t("messageContentDisplay.showMore", { defaultValue: "Show more..." })}
-              </span>
-            </Button>
-          )}
 
           <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <TooltipButton
@@ -262,12 +121,9 @@ export const MessageContentDisplay: React.FC<MessageContentDisplayProps> = ({
       </div>
     );
   } else if (messageType === "assistant") {
-    const showPreview = textInfo.needsExpand && !isExpanded && !searchQuery;
-    const displayContent = showPreview ? textInfo.preview : content;
-
     return (
       <div className="mb-3 flex justify-start">
-        <div className="max-w-[95%] md:max-w-2xl bg-secondary text-secondary-foreground rounded-2xl px-4 py-3 relative group border border-border">
+        <div className="max-w-[95%] bg-secondary text-secondary-foreground rounded-2xl px-4 py-3 relative group border border-border">
           {/* 검색 중일 때는 plain text로 렌더링 (성능 + 하이라이팅) */}
           <div id={contentId}>
           {searchQuery ? (
@@ -285,37 +141,12 @@ export const MessageContentDisplay: React.FC<MessageContentDisplayProps> = ({
                 remarkPlugins={REMARK_PLUGINS}
                 rehypePlugins={REHYPE_PLUGINS}
                 skipHtml
-                components={{
-                  table: CollapsibleTable,
-                }}
               >
-                {displayContent}
+                {content}
               </ReactMarkdown>
             </div>
           )}
           </div>
-
-          {/* Show more / Show less button */}
-          {textInfo.needsExpand && !searchQuery && (
-            <Button variant="ghost" size="sm" aria-expanded={isExpanded} aria-controls={contentId} type="button"
-              onClick={() => setIsExpanded(prev => !prev)}
-              className={cn("h-auto whitespace-normal justify-start font-normal", cn(
-                "flex items-center gap-1 mt-2 text-caption",
-                "text-muted-foreground hover:text-foreground",
-                "transition-colors"
-              ))}
-            >
-              <ChevronDown className={cn(
-                "w-3.5 h-3.5 transition-transform",
-                isExpanded && "rotate-180"
-              )} />
-              <span>
-                {isExpanded
-                  ? t("messageContentDisplay.showLess", { defaultValue: "Show less" })
-                  : t("messageContentDisplay.showMore", { defaultValue: "Show more..." })}
-              </span>
-            </Button>
-          )}
 
           <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <TooltipButton

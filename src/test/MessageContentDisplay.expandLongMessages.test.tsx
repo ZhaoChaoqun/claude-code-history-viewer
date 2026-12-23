@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
@@ -23,8 +23,6 @@ const LONG_TEXT = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n
 const LONG_TABLE = ["| a |", "| - |", "| 1 |", "| 2 |", "| 3 |", "| 4 |"].join("\n");
 
 const wrapper = ({ children }: { children: ReactNode }) => <ExpandKeyProvider value="m-1">{children}</ExpandKeyProvider>;
-const textToggle = () => screen.getByRole("button", { name: /messageContentDisplay\.(showMore|showLess)/ });
-const setPreference = (expand: boolean) => act(() => useAppStore.setState({ expandLongMessages: expand }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -48,33 +46,21 @@ describe("expand long messages setting", () => {
 });
 
 describe("long message text", () => {
-  it("starts collapsed while the setting is off and expanded once it is on", () => {
+  it("always renders full long user message without a Show more button", () => {
     render(<MessageContentDisplay content={LONG_TEXT} messageType="user" />, { wrapper });
-    expect(textToggle()).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText(/line 20/)).toBeNull();
-
-    setPreference(true);
-    expect(textToggle()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByRole("button", { name: /messageContentDisplay\.(showMore|showLess)/ })).toBeNull();
     expect(screen.getByText(/line 20/)).toBeInTheDocument();
   });
 
-  it("keeps a message's own choice when the setting changes", () => {
-    setPreference(true);
-    render(<MessageContentDisplay content={LONG_TEXT} messageType="user" />, { wrapper });
-    fireEvent.click(textToggle()); // Show less on this message
-    expect(textToggle()).toHaveAttribute("aria-expanded", "false");
-
-    setPreference(false);
-    setPreference(true);
-    expect(textToggle()).toHaveAttribute("aria-expanded", "false");
+  it("always renders full long assistant message without a Show more button", () => {
+    render(<MessageContentDisplay content={LONG_TEXT} messageType="assistant" />, { wrapper });
+    expect(screen.queryByRole("button", { name: /messageContentDisplay\.(showMore|showLess)/ })).toBeNull();
+    expect(screen.getByText(/line 20/)).toBeInTheDocument();
   });
 
-  it("does not expand other collapsibles such as a long table", () => {
-    setPreference(true);
+  it("renders full markdown tables without truncating rows", () => {
     render(<MessageContentDisplay content={LONG_TABLE} messageType="assistant" />, { wrapper });
-    expect(screen.getByRole("button", { name: /messageContentDisplay\.showMoreRows/ })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(screen.queryByRole("button", { name: /messageContentDisplay\.showMoreRows/ })).toBeNull();
+    expect(screen.getByText("4")).toBeInTheDocument();
   });
 });
