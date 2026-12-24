@@ -327,6 +327,8 @@ struct BranchLine {
     is_sidechain: Option<bool>,
     #[serde(rename = "isMeta")]
     is_meta: Option<bool>,
+    #[serde(rename = "isCompactSummary")]
+    is_compact_summary: Option<bool>,
     message: Option<BranchLineMessage>,
     #[serde(rename = "toolUseResult")]
     tool_use_result: Option<serde::de::IgnoredAny>,
@@ -439,7 +441,9 @@ fn parse_branch_line(line: &[u8]) -> Option<ScanItem> {
     let uuid = line.uuid?;
     let (kind, response_id) = match line.entry_type.as_str() {
         "assistant" => (NodeKind::Assistant, line.message.and_then(|m| m.id)),
-        "user" if line.is_meta.unwrap_or(false) => (NodeKind::Other, None),
+        "user" if line.is_meta.unwrap_or(false) || line.is_compact_summary.unwrap_or(false) => {
+            (NodeKind::Other, None)
+        }
         "user"
             if line.tool_use_result.is_some()
                 || line.message.as_ref().is_some_and(|m| m.content.0) =>

@@ -113,3 +113,56 @@ describe("applyMessageDisplayFilter: the user's answers to AskUserQuestion", () 
       .toEqual(["r1", "a1", "unanswered", "read1", "r2"]);
   });
 });
+
+describe("applyMessageDisplayFilter: compact summary user messages", () => {
+  const allEnabled: MessageFilter = { roles: both, contentTypes };
+
+  it("hides compact summary user messages even when all roles and content types are enabled", () => {
+    const compactBoundary: ClaudeMessage = {
+      uuid: "boundary-1",
+      type: "system",
+      subtype: "compact_boundary",
+      sessionId: "s",
+      timestamp: "2026-01-01T12:00:01Z",
+      content: "Conversation compacted",
+    };
+    const prefixOnlySummary = user(
+      "compact-prefix",
+      "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion.",
+    );
+    const flaggedSummary = {
+      ...user("compact-flag", "Synthetic summary text without standard prefix"),
+      isCompactSummary: true,
+    } as ClaudeMessage;
+    const prefixWithWrapper = user("compact-wrapped", [
+      { type: "text", text: "<system-reminder>Context note</system-reminder>" },
+      { type: "text", text: "This session is being continued from a previous conversation that ran out of context." },
+    ] as ContentItem[]);
+    const normalPrompt = user("p1", "Continue implementing the fix");
+    const reply = text("r1", "Working on it.");
+
+    const messages = [
+      normalPrompt,
+      compactBoundary,
+      prefixOnlySummary,
+      flaggedSummary,
+      prefixWithWrapper,
+      reply,
+    ];
+
+    expect(uuids(applyMessageDisplayFilter(messages, allEnabled))).toEqual([
+      "p1",
+      "boundary-1",
+      "r1",
+    ]);
+  });
+
+  it("keeps user messages that contain normal user text alongside the compact summary prefix", () => {
+    const mixed = user("mixed-1", [
+      { type: "text", text: "This session is being continued from a previous conversation" },
+      { type: "text", text: "Here is my actual follow-up question." },
+    ] as ContentItem[]);
+
+    expect(uuids(applyMessageDisplayFilter([mixed], allEnabled))).toEqual(["mixed-1"]);
+  });
+});

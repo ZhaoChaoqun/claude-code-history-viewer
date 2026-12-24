@@ -579,7 +579,11 @@ fn collect_claude_rename_context(
 
         let is_user = json.get("type").and_then(Value::as_str) == Some("user");
         let is_meta = json.get("isMeta").and_then(Value::as_bool).unwrap_or(false);
-        if is_user && !is_meta && context.first_user_content.is_none() {
+        let is_compact_summary = json
+            .get("isCompactSummary")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if is_user && !is_meta && !is_compact_summary && context.first_user_content.is_none() {
             context.first_user_content = extract_message_content(&json);
         }
     }
@@ -866,14 +870,18 @@ fn find_first_user_message_index(lines: &[String]) -> Result<usize, String> {
                 .map(|t| t == "user")
                 .unwrap_or(false);
 
-            // Check if it's NOT a meta message (isMeta: true)
+            // Check if it's NOT a meta or compact summary message
             let is_meta = json
                 .get("isMeta")
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false);
+            let is_compact_summary = json
+                .get("isCompactSummary")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
 
-            // Must be user message with actual content (not meta)
-            if is_user && !is_meta {
+            // Must be user message with actual content (not meta or compact summary)
+            if is_user && !is_meta && !is_compact_summary {
                 // Verify it has a message field with content
                 if extract_message_content(&json).is_some() {
                     return Ok(index);

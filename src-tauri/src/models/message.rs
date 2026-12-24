@@ -146,6 +146,10 @@ pub struct RawLogEntry {
     // Meta message flag (internal/command-related messages)
     #[serde(rename = "isMeta")]
     pub is_meta: Option<bool>,
+
+    // Synthetic compaction continuation summary user message written by Claude Code
+    #[serde(rename = "isCompactSummary")]
+    pub is_compact_summary: Option<bool>,
 }
 
 impl RawLogEntry {

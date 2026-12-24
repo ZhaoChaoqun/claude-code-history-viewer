@@ -75,10 +75,14 @@ rust-embed = { version = "8", optional = true }
 mime_guess = { version = "2", optional = true }
 comrak = { version = "0.49.0", default-features = false }
 
-# Window state (T11b): orders the window's first show after the restored
-# frame on the main queue. Already in the tree through tao; no new crate.
+# Window state (T11b) and native synchronous macOS titlebar dragging:
+# all crates are already in the dependency tree through tao/wry; no new crates.
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
 dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSButton", "NSControl", "NSEvent", "NSResponder", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3", features = ["NSGeometry", "NSString", "NSUserDefaults"] }
 
 # History files are opened without following a symlink and without blocking
 # on a FIFO, and the opened handle's path is checked (`O_NOFOLLOW`,

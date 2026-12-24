@@ -19,6 +19,7 @@
  */
 import type { ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useMacosTitlebarDrag } from "@/hooks/useMacosTitlebarDrag";
 import { VIEW_PANEL_ID } from "@/layouts/Header/viewTabIds";
 
 export interface ShellLayoutProps {
@@ -57,36 +58,40 @@ export const ShellLayout = ({
   statusBar,
   chrome,
   modals,
-}: ShellLayoutProps) => (
-  <TooltipProvider>
-    <div className="h-screen flex flex-col bg-background" data-ready={String(ready)}>
-      {skipLinks}
-      {header}
-      {tabs}
-      {drawer}
-      <div className="flex-1 flex overflow-hidden">
-        {sidebar}
-        <main
-          id="main-content"
-          data-slot="main"
-          tabIndex={-1}
-          className="flex-1 flex flex-col min-w-0 bg-background pb-[var(--mobile-bottom-inset)] md:pb-0"
-        >
-          {mainHeader}
-          <div
-            id={VIEW_PANEL_ID}
-            role={mainLabelledBy ? "tabpanel" : undefined}
-            aria-labelledby={mainLabelledBy}
-            className="flex-1 overflow-hidden"
+}: ShellLayoutProps) => {
+  useMacosTitlebarDrag();
+
+  return (
+    <TooltipProvider>
+      <div className="h-screen flex flex-col bg-background" data-ready={String(ready)}>
+        {skipLinks}
+        {header}
+        {tabs}
+        {drawer}
+        <div className="flex-1 flex overflow-hidden">
+          {sidebar}
+          <main
+            id="main-content"
+            data-slot="main"
+            tabIndex={-1}
+            className="flex-1 flex flex-col min-w-0 bg-background pb-[var(--mobile-bottom-inset)] md:pb-0"
           >
-            {main}
-          </div>
-        </main>
-        {inspector}
+            {mainHeader}
+            <div
+              id={VIEW_PANEL_ID}
+              role={mainLabelledBy ? "tabpanel" : undefined}
+              aria-labelledby={mainLabelledBy}
+              className="flex-1 overflow-hidden"
+            >
+              {main}
+            </div>
+          </main>
+          {inspector}
+        </div>
+        {statusBar}
+        {chrome}
       </div>
-      {statusBar}
-      {chrome}
-    </div>
-    {modals}
-  </TooltipProvider>
-);
+      {modals}
+    </TooltipProvider>
+  );
+};

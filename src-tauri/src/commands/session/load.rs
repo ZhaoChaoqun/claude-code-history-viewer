@@ -217,6 +217,8 @@ struct LineClassifier {
     is_sidechain: Option<bool>,
     #[serde(rename = "isMeta")]
     is_meta: Option<bool>,
+    #[serde(rename = "isCompactSummary")]
+    is_compact_summary: Option<bool>,
     // Presence only (no allocation): the parser drops a line with neither.
     #[serde(rename = "sessionId")]
     session_id: Option<serde::de::IgnoredAny>,
@@ -235,6 +237,8 @@ struct SessionMetadataEntry {
     is_sidechain: Option<bool>,
     #[serde(rename = "isMeta")]
     is_meta: Option<bool>,
+    #[serde(rename = "isCompactSummary")]
+    is_compact_summary: Option<bool>,
     summary: Option<String>,
     subtype: Option<String>,
     content: Option<serde_json::Value>,
@@ -268,6 +272,8 @@ struct QuickLineClassifier {
     is_sidechain: Option<bool>,
     #[serde(rename = "isMeta")]
     is_meta: Option<bool>,
+    #[serde(rename = "isCompactSummary")]
+    is_compact_summary: Option<bool>,
     entrypoint: Option<String>,
     #[serde(rename = "customTitle")]
     custom_title: Option<String>,
@@ -487,8 +493,8 @@ fn extract_session_metadata(
                     continue;
                 }
 
-                // Skip meta messages (internal/command-related messages)
-                if entry.is_meta.unwrap_or(false) {
+                // Skip meta and synthetic compact summary messages
+                if entry.is_meta.unwrap_or(false) || entry.is_compact_summary.unwrap_or(false) {
                     continue;
                 }
 
@@ -648,8 +654,9 @@ fn extract_session_metadata(
                 continue;
             }
 
-            // Skip meta messages (internal/command-related messages)
-            if classifier.is_meta.unwrap_or(false) {
+            // Skip meta and synthetic compact summary messages
+            if classifier.is_meta.unwrap_or(false) || classifier.is_compact_summary.unwrap_or(false)
+            {
                 continue;
             }
 
@@ -886,8 +893,8 @@ fn classify_line(line: &str, exclude_sidechain: bool) -> bool {
         if is_system_message_type(&classifier.message_type) {
             return false;
         }
-        // Exclude meta messages (internal/command-related messages)
-        if classifier.is_meta.unwrap_or(false) {
+        // Exclude meta and synthetic compact summary messages
+        if classifier.is_meta.unwrap_or(false) || classifier.is_compact_summary.unwrap_or(false) {
             return false;
         }
         if exclude_sidechain && classifier.is_sidechain.unwrap_or(false) {
@@ -909,11 +916,12 @@ fn is_genuine_user_text(text: &str) -> bool {
         return false;
     }
     // Skip known system messages
-    const SYSTEM_PHRASES: [&str; 4] = [
+    const SYSTEM_PHRASES: [&str; 5] = [
         "Session Cleared",
         "session cleared",
         "Caveat:",
         "Tool execution",
+        "This session is being continued from a previous conversation",
     ];
     for phrase in &SYSTEM_PHRASES {
         if trimmed.starts_with(phrase) {
@@ -1544,8 +1552,8 @@ fn parse_line_to_message(
     let mut log_entry: RawLogEntry = serde_json::from_str(line).ok()?;
     log_entry.promote_queued_prompt();
 
-    // Skip meta messages (internal/command-related messages)
-    if log_entry.is_meta.unwrap_or(false) {
+    // Skip meta and synthetic compact summary messages
+    if log_entry.is_meta.unwrap_or(false) || log_entry.is_compact_summary.unwrap_or(false) {
         return None;
     }
 
@@ -1654,8 +1662,8 @@ fn parse_line_simd(
     let mut log_entry: RawLogEntry = simd_json::serde::from_slice(scratch).ok()?;
     log_entry.promote_queued_prompt();
 
-    // Skip meta messages
-    if log_entry.is_meta.unwrap_or(false) {
+    // Skip meta and synthetic compact summary messages
+    if log_entry.is_meta.unwrap_or(false) || log_entry.is_compact_summary.unwrap_or(false) {
         return None;
     }
 
@@ -2248,6 +2256,8 @@ fn extract_subagent_metadata(
             is_sidechain: Option<bool>,
             #[serde(rename = "isMeta")]
             is_meta: Option<bool>,
+            #[serde(rename = "isCompactSummary")]
+            is_compact_summary: Option<bool>,
             message: Option<MinimalMessage>,
         }
         #[derive(serde::Deserialize)]
@@ -2263,6 +2273,7 @@ fn extract_subagent_metadata(
                     entry.subtype.as_deref(),
                     entry.is_sidechain,
                     entry.is_meta,
+                    entry.is_compact_summary,
                     entry.session_id.is_some() || entry.timestamp.is_some(),
                     false,
                 )
@@ -2321,6 +2332,7 @@ pub(crate) fn is_viewer_visible_line(
     subtype: Option<&str>,
     is_sidechain: Option<bool>,
     is_meta: Option<bool>,
+    is_compact_summary: Option<bool>,
     has_session_or_timestamp: bool,
     exclude_sidechain: bool,
 ) -> bool {
@@ -2336,7 +2348,7 @@ pub(crate) fn is_viewer_visible_line(
     if message_type == "system" && is_hidden_system_subtype(subtype) {
         return false;
     }
-    if is_meta.unwrap_or(false) {
+    if is_meta.unwrap_or(false) || is_compact_summary.unwrap_or(false) {
         return false;
     }
     if exclude_sidechain && is_sidechain.unwrap_or(false) {
@@ -2371,6 +2383,7 @@ pub(super) fn classify_line_with_buffer(
             classifier.subtype.as_deref(),
             classifier.is_sidechain,
             classifier.is_meta,
+            classifier.is_compact_summary,
             classifier.session_id.is_some() || classifier.timestamp.is_some(),
             exclude_sidechain,
         );
@@ -3153,6 +3166,46 @@ mod tests {
         // Verify no summary message is present
         let summary_msg = messages.iter().find(|m| m.message_type == "summary");
         assert!(summary_msg.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_load_session_messages_excludes_compact_summary() {
+        let temp_dir = TempDir::new().unwrap();
+
+        let first_user = create_sample_user_message("uuid-1", "session-1", "Hello");
+        let compact_boundary = r#"{"type":"system","subtype":"compact_boundary","uuid":"boundary-1","sessionId":"session-1","timestamp":"2025-06-26T10:01:00Z","content":"Conversation compacted"}"#;
+        let compact_summary = r#"{"uuid":"compact-1","sessionId":"session-1","timestamp":"2025-06-26T10:01:01Z","type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued from a previous conversation that ran out of context."}}"#;
+        let next_user = create_sample_user_message_at(
+            "uuid-2",
+            "session-1",
+            "2025-06-26T10:02:00Z",
+            "Continue after compact",
+        );
+        let next_assistant = create_sample_assistant_message("uuid-3", "session-1", "Continuing!");
+
+        assert!(is_viewer_visible_jsonl_line(compact_boundary, false));
+        assert!(!is_viewer_visible_jsonl_line(compact_summary, false));
+        assert!(is_viewer_visible_jsonl_line(&next_user, false));
+
+        let content = format!(
+            "{first_user}\n{compact_boundary}\n{compact_summary}\n{next_user}\n{next_assistant}\n"
+        );
+        let file_path = create_test_jsonl_file(&temp_dir, "compact.jsonl", &content);
+        let path_str = file_path.to_string_lossy().to_string();
+
+        let messages = load_session_messages(path_str.clone()).await.unwrap();
+        let uuids: Vec<&str> = messages.iter().map(|m| m.uuid.as_str()).collect();
+        assert_eq!(uuids, vec!["uuid-1", "boundary-1", "uuid-2", "uuid-3"]);
+
+        let page = load_session_messages_paginated(path_str.clone(), 0, 10, None)
+            .await
+            .unwrap();
+        let page_uuids: Vec<&str> = page.messages.iter().map(|m| m.uuid.as_str()).collect();
+        assert_eq!(page.total_count, 4);
+        assert_eq!(page_uuids, vec!["uuid-1", "boundary-1", "uuid-2", "uuid-3"]);
+
+        let count = get_session_message_count(path_str, None).await.unwrap();
+        assert_eq!(count, 4);
     }
 
     #[tokio::test]
